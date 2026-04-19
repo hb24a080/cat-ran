@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>NEKO RUNNER - CLEAN MEADOW</title>
+    <title>NEKO RUNNER - BENGAL ADVENTURE</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body {
@@ -65,7 +65,6 @@
         .quota-met { color: #2e7d32; }
         .quota-lack { color: #d84315; }
 
-        /* Screen Styles */
         .menu-screen {
             pointer-events: auto;
             background: rgba(255, 255, 255, 0.98);
@@ -78,7 +77,7 @@
             border: 6px solid #4caf50;
             box-shadow: 0 10px 30px rgba(0,0,0,0.3);
             z-index: 100;
-            display: none; /* Initially hidden */
+            display: none;
         }
         .menu-screen.active {
             display: block !important;
@@ -122,7 +121,7 @@
         <div id="message-box">コインが足りません！</div>
         
         <!-- HUD -->
-        <div id="play-hud" class="hud">
+        <div id="play-hud" class="hud hidden">
             <div class="info-panel">
                 <div class="text-[10px] uppercase text-gray-500">TIME</div>
                 <div id="timer" class="text-xl">0.00</div>
@@ -137,9 +136,10 @@
         
         <!-- Start Screen -->
         <div id="start-screen" class="menu-screen active">
-            <h1 class="text-5xl font-black mb-2 text-green-600">NEKO RUN</h1>
-            <p class="text-sm text-gray-500 mb-8 font-bold">晴れた野原を走り抜けよう</p>
-            <button class="btn w-48 text-lg" onclick="showStageSelect()">スタート</button>
+            <h1 class="text-5xl font-black mb-2 text-green-600">BENGAL RUN</h1>
+            <p class="text-sm text-gray-500 mb-8 font-bold">ベンガル猫の大冒険</p>
+            <div id="loading-msg" class="text-xs text-gray-400 mb-4 italic">リソース読み込み中...</div>
+            <button id="start-btn" class="btn w-48 text-lg hidden" onclick="showStageSelect()">スタート</button>
         </div>
 
         <!-- Stage Selection Screen -->
@@ -184,6 +184,36 @@
     const quotaDisplay = document.getElementById('quota');
     const scoreContainer = document.getElementById('score-container');
     const msgBox = document.getElementById('message-box');
+    const startBtn = document.getElementById('start-btn');
+    const loadingMsg = document.getElementById('loading-msg');
+
+    // Asset URLs (Using Raw Content from GitHub)
+    const ASSETS = {
+        player: 'https://raw.githubusercontent.com/hb24a080/materials/main/cat_bengal.png',
+        fish: 'https://raw.githubusercontent.com/hb24a080/materials/main/fish_maguro.png',
+        enemySurface: 'https://raw.githubusercontent.com/hb24a080/materials/main/fantasy_game_character_slime.png',
+        enemyGround: 'https://raw.githubusercontent.com/hb24a080/materials/main/cthulhu_deep_ones.png',
+        bgm: 'https://raw.githubusercontent.com/hb24a080/materials/main/maou_bgm_8bit28.mp3',
+        jumpSe: 'https://raw.githubusercontent.com/hb24a080/materials/main/maou_se_sound15.mp3'
+    };
+
+    // Loaded Assets
+    const img = { player: new Image(), fish: new Image(), enemySurface: new Image(), enemyGround: new Image() };
+    const audio = { bgm: new Audio(ASSETS.bgm), jump: new Audio(ASSETS.jumpSe) };
+    audio.bgm.loop = true;
+
+    let assetsLoaded = 0;
+    const totalAssets = Object.keys(img).length;
+    Object.keys(img).forEach(key => {
+        img[key].onload = () => {
+            assetsLoaded++;
+            if (assetsLoaded === totalAssets) {
+                loadingMsg.classList.add('hidden');
+                startBtn.classList.remove('hidden');
+            }
+        };
+        img[key].src = ASSETS[key];
+    });
 
     let gameActive = false, coins = 0, quota = 0, startTime = 0, currentStageId = 1, currentStageWidth = 2000, cameraX = 0;
     let player, enemies = [], items = [], blocks = [], particles = [], clouds = [], keys = {};
@@ -241,13 +271,15 @@
     class Player {
         constructor() { this.reset(); }
         reset() {
-            this.x = 100; this.y = 0; this.width = 40; this.height = 40; this.dy = 0;
+            this.x = 100; this.y = 0; this.width = 45; this.height = 45; this.dy = 0;
             this.jumpCount = 0; this.isBig = false; this.invincible = 0; this.isDying = false;
             this.lastSafeX = 100; this.lastSafeY = 0;
         }
         setPower(big) {
-            this.isBig = big; this.width = big ? 60 : 40; this.height = big ? 60 : 40;
-            for(let i=0; i<15; i++) particles.push(new Particle(this.x+20, this.y+20, "rgba(255,255,0,"));
+            this.isBig = big; 
+            this.width = big ? 80 : 45; 
+            this.height = big ? 80 : 45;
+            for(let i=0; i<15; i++) particles.push(new Particle(this.x+this.width/2, this.y+this.height/2, "rgba(255,255,0,"));
         }
         update() {
             if (this.isDying) return;
@@ -255,8 +287,10 @@
             this.dy += GRAVITY; this.y += this.dy;
             
             const prevX = this.x;
-            if (keys['ArrowLeft'] || keys['KeyA']) this.x -= BASE_SPEED;
-            if (keys['ArrowRight'] || keys['KeyD']) this.x += BASE_SPEED;
+            const currentMoveSpeed = this.isBig ? BASE_SPEED * 1.5 : BASE_SPEED;
+
+            if (keys['ArrowLeft'] || keys['KeyA']) this.x -= currentMoveSpeed;
+            if (keys['ArrowRight'] || keys['KeyD']) this.x += currentMoveSpeed;
 
             const groundY = canvas.height - GROUND_HEIGHT - this.height;
             let onSolid = false;
@@ -275,7 +309,14 @@
             if (this.x < 0) this.x = 0;
             if (this.y > canvas.height + 100) this.die();
         }
-        jump() { if (this.jumpCount < 2) { this.dy = JUMP_FORCE; this.jumpCount++; } }
+        jump() { 
+            if (this.jumpCount < 2) { 
+                this.dy = JUMP_FORCE; 
+                this.jumpCount++; 
+                audio.jump.currentTime = 0;
+                audio.jump.play().catch(e => console.log("SE Play blocked"));
+            } 
+        }
         die() {
             if (this.isDying) return; this.isDying = true;
             for(let i=0; i<20; i++) particles.push(new Particle(this.x+20, this.y+20, "rgba(255,100,100,"));
@@ -283,16 +324,14 @@
         }
         draw() {
             if (this.isDying || (this.invincible > 0 && Math.floor(Date.now()/80)%2==0)) return;
-            ctx.fillStyle = '#ff9100';
-            ctx.beginPath(); ctx.roundRect(this.x - cameraX, this.y, this.width, this.height, 10); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.fillRect(this.x - cameraX + 8, this.y + 10, 8, 8); ctx.fillRect(this.x - cameraX + this.width - 16, this.y + 10, 8, 8);
-            ctx.fillStyle = '#000'; ctx.fillRect(this.x - cameraX + 11, this.y + 13, 3, 3); ctx.fillRect(this.x - cameraX + this.width - 13, this.y + 13, 3, 3);
+            ctx.drawImage(img.player, this.x - cameraX, this.y, this.width, this.height);
         }
     }
 
     class SurfaceEnemy {
         constructor(b) {
-            this.b = b; this.w = 30; this.h = 30; this.speed = 2.5; this.dist = 0;
+            this.b = b; this.w = 35; this.h = 35; this.speed = 1.8;
+            this.dist = 0;
             this.perimeter = (b.width + b.height) * 2;
         }
         update() {
@@ -308,14 +347,12 @@
             }
         }
         draw() {
-            ctx.fillStyle = '#d32f2f';
-            ctx.beginPath(); ctx.roundRect(this.x-cameraX, this.y, this.w, this.h, 6); ctx.fill();
-            ctx.strokeStyle = '#fff'; ctx.stroke();
+            ctx.drawImage(img.enemySurface, this.x-cameraX, this.y, this.w, this.h);
         }
     }
 
     class GroundEnemy {
-        constructor(startX) { this.x = startX; this.w = 40; this.h = 40; this.dir = 1; this.speed = 3; this.y = 0; }
+        constructor(startX) { this.x = startX; this.w = 50; this.h = 50; this.dir = 1; this.speed = 2.2; this.y = 0; }
         update() {
             this.y = canvas.height - GROUND_HEIGHT - this.h;
             this.x += this.speed * this.dir;
@@ -327,12 +364,18 @@
             });
         }
         draw() { 
-            ctx.fillStyle = '#c62828';
-            ctx.beginPath(); ctx.moveTo(this.x-cameraX, this.y+this.h); ctx.lineTo(this.x-cameraX+this.w/2, this.y); ctx.lineTo(this.x-cameraX+this.w, this.y+this.h); ctx.closePath(); ctx.fill();
+            ctx.save();
+            if (this.dir === 1) {
+                ctx.translate(this.x - cameraX + this.w, this.y);
+                ctx.scale(-1, 1);
+                ctx.drawImage(img.enemyGround, 0, 0, this.w, this.h);
+            } else {
+                ctx.drawImage(img.enemyGround, this.x-cameraX, this.y, this.w, this.h);
+            }
+            ctx.restore();
         }
     }
 
-    // Screen Navigation
     function hideAllScreens() {
         startScreen.classList.remove('active');
         stageScreen.classList.remove('active');
@@ -340,7 +383,7 @@
         playHud.classList.add('hidden');
     }
 
-    function showStart() { hideAllScreens(); startScreen.classList.add('active'); gameActive = false; }
+    function showStart() { hideAllScreens(); startScreen.classList.add('active'); gameActive = false; audio.bgm.pause(); }
     function showStageSelect() { hideAllScreens(); stageScreen.classList.add('active'); gameActive = false; }
 
     function prepareStart(id) {
@@ -349,6 +392,8 @@
         loadStage(id);
         gameActive = true; 
         startTime = Date.now();
+        audio.bgm.currentTime = 0;
+        audio.bgm.play().catch(e => console.log("BGM Play blocked"));
         requestAnimationFrame(animate);
     }
 
@@ -373,7 +418,7 @@
         enemies.forEach(en => {
             en.update();
             if(!player.isDying && player.invincible==0) {
-                if(player.x < en.x+en.w && player.x+player.width > en.x && player.y < en.y+en.h && player.y+player.height > en.y) {
+                if(player.x < en.x+en.w*0.8 && player.x+player.width*0.8 > en.x && player.y < en.y+en.h*0.8 && player.y+player.height*0.8 > en.y) {
                     if (player.isBig) { player.setPower(false); player.invincible = 60; } else player.die();
                 }
             }
@@ -413,7 +458,6 @@
     function draw() {
         ctx.clearRect(0,0,canvas.width, canvas.height);
         
-        // Clouds
         ctx.fillStyle = "rgba(255,255,255,0.7)";
         clouds.forEach(c => {
             let cx = (c.x - cameraX * c.s) % (currentStageWidth + 800);
@@ -421,17 +465,14 @@
             ctx.beginPath(); ctx.ellipse(cx, c.y, c.w, c.w/2, 0, 0, Math.PI*2); ctx.fill();
         });
 
-        // Meadow (Cleaned version)
         ctx.fillStyle = '#8bc34a'; ctx.fillRect(0, canvas.height-GROUND_HEIGHT, canvas.width, GROUND_HEIGHT);
         ctx.fillStyle = '#4caf50'; ctx.fillRect(0, canvas.height-GROUND_HEIGHT, canvas.width, 8);
         
-        // Blocks
         blocks.forEach(b => {
             ctx.fillStyle = '#795548'; ctx.beginPath(); ctx.roundRect(b.x-cameraX, b.y, b.width, b.height, 4); ctx.fill();
             ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 3; ctx.stroke();
         });
 
-        // Goal Post
         const goalX = currentStageWidth-100-cameraX;
         ctx.fillStyle = '#5d4037'; ctx.fillRect(goalX, canvas.height-GROUND_HEIGHT-180, 8, 180);
         ctx.fillStyle = coins >= quota ? '#4caf50' : '#f44336';
@@ -439,14 +480,14 @@
         ctx.lineTo(goalX+70, canvas.height-GROUND_HEIGHT-145); 
         ctx.lineTo(goalX+8, canvas.height-GROUND_HEIGHT-110); ctx.fill();
 
-        // Items
         items.forEach(it => {
             if(it.collected) return;
             const bounce = Math.sin(Date.now()/200 + it.yOffset) * 5;
             if(it.type=='coin') {
                 ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(it.x-cameraX, it.y + bounce, 12, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#E6C200'; ctx.font = "bold 12px Arial"; ctx.fillText("C", it.x-cameraX-4, it.y+bounce+4);
             } else {
-                ctx.fillStyle = '#03a9f4'; ctx.beginPath(); ctx.ellipse(it.x-cameraX, it.y + bounce, 18, 10, 0, 0, Math.PI*2); ctx.fill();
+                ctx.drawImage(img.fish, it.x-cameraX-20, it.y+bounce-15, 40, 30);
             }
         });
 
@@ -468,7 +509,7 @@
     window.onload = () => { 
         resize(); 
         window.addEventListener('resize', resize);
-        showStart(); // Initial screen
+        showStart(); 
     };
 </script>
 </body>
